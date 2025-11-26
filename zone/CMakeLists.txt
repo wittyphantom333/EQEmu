@@ -1,6 +1,6 @@
-CMAKE_MINIMUM_REQUIRED(VERSION 3.12)
+cmake_minimum_required(VERSION 3.20)
 
-SET(zone_sources
+set(zone_sources
     aa.cpp
     aa_ability.cpp
     aggro.cpp
@@ -121,7 +121,7 @@ SET(zone_sources
     zoning.cpp
 )
 
-SET(zone_headers
+set(zone_headers
     aa.h
     aa_ability.h
     aggromanager.h
@@ -472,37 +472,42 @@ set(gm_command_sources
 )
 
 add_library(gm_commands_zone STATIC ${gm_command_sources})
+target_link_libraries(gm_commands_zone PRIVATE cereal::cereal fmt::fmt $<IF:$<TARGET_EXISTS:libuv::uv_a>,libuv::uv_a,libuv::uv> unofficial::libmariadb)
 set_target_properties(gm_commands_zone PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 32)
 
 # zone combine sources and headers
-ADD_EXECUTABLE(zone ${zone_sources} ${zone_headers})
+add_executable(zone ${zone_sources} ${zone_headers})
 
 # binary output directory
-INSTALL(TARGETS zone RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)
+install(TARGETS zone RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)
 
 # precompiled headers
-IF (EQEMU_BUILD_PCH)
+if(EQEMU_BUILD_PCH)
     TARGET_PRECOMPILE_HEADERS(zone PRIVATE ../common/pch/app-pch.h)
     TARGET_PRECOMPILE_HEADERS(zone PRIVATE ../common/pch/std-pch.h)
     TARGET_PRECOMPILE_HEADERS(zone PRIVATE ./pch/pch.h)
-ENDIF()
+endif()
 
-ADD_DEFINITIONS(-DZONE)
+add_definitions(-DZONE)
 
 # link lua_zone unity build against luabind
-target_link_libraries(lua_zone PRIVATE luabind)
+if(MSVC)
+    target_compile_options(lua_zone PRIVATE /utf-8)
+endif()
+
+target_link_libraries(lua_zone PRIVATE luabind Boost::dynamic_bitset Boost::tuple Boost::foreach unofficial::libmariadb)
 if (EQEMU_BUILD_STATIC AND LUA_LIBRARY)
     target_link_libraries(zone PRIVATE ${LUA_LIBRARY})
 endif()
 
 # perl unity build links against perl_zone
-target_link_libraries(perl_zone PRIVATE perlbind)
+target_link_libraries(perl_zone PRIVATE perlbind fmt::fmt unofficial::libmariadb ${PERL_LIBRARY_LIBS})
 if (EQEMU_BUILD_STATIC AND PERL_LIBRARY)
     target_link_libraries(zone PRIVATE ${PERL_LIBRARY})
 endif()
 
 # link zone against common libraries
-target_link_libraries(zone PRIVATE lua_zone perl_zone gm_commands_zone ${ZONE_LIBS})
+target_link_libraries(zone PRIVATE lua_zone perl_zone gm_commands_zone ${ZONE_LIBS} RecastNavigation::Detour)
 
 SET(EXECUTABLE_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin)
 
